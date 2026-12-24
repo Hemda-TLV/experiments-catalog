@@ -1,0 +1,6 @@
+# The sheet and the original photos must never be uploaded: this repository is public
+*.xlsx
+*.xls
+*.csv.bak
+originals/
+__pycache__/

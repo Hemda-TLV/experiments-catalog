@@ -1,0 +1,46 @@
+{
+  "about": "מבנה הנתונים של מאגר החקר. רק שדות שיש להם key מתפרסמים באתר. עמודה שאינה מופיעה כאן, או שמסומנת private, לא מתפרסמת.",
+  "id": {"pattern": "^CHEM-\\d{3,}$"},
+  "lists_sheet": "רשימות",
+  "experiments": {
+    "sheet": "ניסויים",
+    "fields": [
+      {"column": "מזהה", "key": "id", "type": "id", "required": "error"},
+      {"column": "מספר במסמך", "key": "n", "type": "number"},
+      {"column": "שם הניסוי", "key": "name", "type": "text", "required": "error"},
+      {"column": "רמה", "key": "levels", "type": "list", "values": "רמה", "required": "error", "unknown": "error"},
+      {"column": "נושאים", "key": "topics", "type": "list", "values": "נושאים", "required": "warning"},
+      {"column": "שיטות מדידה", "key": "methods", "type": "list", "values": "שיטות מדידה", "required": "warning"},
+      {"column": "מורים", "key": "teachers", "type": "list", "values": "מורים"},
+      {"column": "שנים", "key": "years", "type": "list"},
+      {"column": "רקע וכיוון לחקר", "key": "bg", "type": "text", "required": "warning"},
+      {"column": "ביצוע בחמד״ע", "key": "ex", "type": "text"},
+      {"column": "הערות לביצוע", "key": "notes", "type": "text"},
+      {"column": "מילות מפתח", "key": "kw", "type": "text"},
+      {"column": "שיטת מדידה (פירוט)", "key": "md", "type": "text"},
+      {"column": "קישור לתיקייה", "key": "folder", "type": "url"},
+      {"column": "ניסויים קשורים", "key": "rel", "type": "ids"},
+      {"column": "תקציר לכרטיס", "key": "what", "type": "text"},
+      {"column": "מצב ביצוע", "key": "status", "type": "choice", "values": "מצב ביצוע"},
+      {"column": "פרק לימוד", "key": "ch", "type": "list", "values": "פרק לימוד"},
+      {"column": "הערות פדגוגיות", "key": "ped", "type": "text"},
+      {"column": "איפה זה פוגש אותנו", "key": "ctx", "type": "text"},
+      {"column": "נוסף למאגר", "key": "added", "type": "date", "required": "warning"},
+      {"column": "עדכון תוכני אחרון", "key": "content", "type": "date"},
+      {"column": "עודכן לאחרונה", "private": "מעקב פנימי"},
+      {"column": "תמונה ראשית", "private": "לא בשימוש: התמונה נקבעת לפי שם הקובץ"}
+    ]
+  },
+  "sources": {
+    "sheet": "מקורות",
+    "fields": [
+      {"column": "מזהה ניסוי", "key": "exp", "type": "id", "required": "error"},
+      {"column": "סוג", "key": "t", "type": "choice", "values": "סוג מקור", "required": "warning"},
+      {"column": "כותרת", "key": "title", "type": "text", "required": "warning"},
+      {"column": "קישור", "key": "url", "type": "url"},
+      {"column": "תיאור", "key": "d", "type": "text", "omit_empty": true},
+      {"column": "שנת לימודים", "key": "y", "type": "text", "omit_empty": true},
+      {"column": "שם הניסוי", "private": "כפול: מגיע מלשונית ניסויים"}
+    ]
+  }
+}
