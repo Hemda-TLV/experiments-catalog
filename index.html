@@ -57,7 +57,8 @@
 
 <dialog id="dlg" dir="rtl" lang="he" aria-labelledby="dtitle"></dialog>
 
-<script src="data/experiments.js"></script>
+<!-- The time in the address makes browsers load the latest data instead of a saved copy -->
+<script>document.write('<script src="data/experiments.js?t='+Math.floor(Date.now()/60000)+'"><\/script>')</script>
 <script src="js/app.js"></script>
 </body>
 </html>
