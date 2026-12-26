@@ -92,7 +92,8 @@ function buildCatalog(tabs,schema,saved){
   for(const {exp,...s} of read("sources")){check(exp,s.d);(byId.get(exp)||stop("source of an unknown experiment "+exp)).src.push(s);}
   // Images are files in this site, so they come from the saved copy
   for(const o of saved.experiments)if(o.imgs&&byId.has(o.id))byId.get(o.id).imgs=o.imgs;
-  return {date:saved.date,chapters:lists["פרק לימוד"]||[],experiments:exps};
+  const pub={};for(const f of [...schema.experiments.fields,...schema.sources.fields])if(f.values&&!pub[f.values]){pub[f.values]=[...new Set(lists[f.values]||[])];pub[f.values].forEach(v=>check("lists",v));}
+  return {date:saved.date,chapters:lists["פרק לימוד"]||[],lists:pub,experiments:exps};
 }
 
 async function liveCatalog(){

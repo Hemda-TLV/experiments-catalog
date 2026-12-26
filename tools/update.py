@@ -30,7 +30,7 @@ def main():
     a = ap.parse_args()
     t = datetime.date.today(); date = a.date or f"{t.day}.{t.month}.{t.year}"
     if not re.fullmatch(r"\d{1,2}\.\d{1,2}\.\d{4}", date): sys.exit("התאריך צריך להיות במבנה 24.12.2026")
-    rep = Report(hide=a.auto); exps, chapters = load(a.sheet, rep); old = {e["id"]: e for e in current()}
+    rep = Report(hide=a.auto); exps, lists = load(a.sheet, rep); old = {e["id"]: e for e in current()}
     if old and len(exps) < 0.9 * len(old): rep.add("error", f"בגיליון {len(exps)} ניסויים, ובאתר {len(old)}. ייתכן שהקובץ חלקי")
     new = {e["id"]: e for e in exps}
     print(f"{len(exps)} ניסויים, {sum(len(e['src']) for e in exps)} מקורות, {sum(len(e.get('imgs', [])) for e in exps)} תמונות")
@@ -42,7 +42,7 @@ def main():
     if rep.errors: print("\nהאתר לא עודכן. מתקנים את השגיאות ומריצים שוב."); sys.exit(1)
     if a.check: print("\nבדיקה בלבד. האתר לא השתנה."); return
     dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-    text = "// Generated from the sheet by tools/update.py. Do not edit by hand.\nwindow.CATALOG={\ndate:%s,\nchapters:%s,\nexperiments:[\n%s\n]};\n" % (dump(date), dump(chapters), ",\n".join(map(dump, exps)))
+    text = "// Generated from the sheet by tools/update.py. Do not edit by hand.\nwindow.CATALOG={\ndate:%s,\nchapters:%s,\nlists:%s,\nexperiments:[\n%s\n]};\n" % (dump(date), dump(lists.get("פרק לימוד", [])), dump(lists), ",\n".join(map(dump, exps)))
     body = lambda s: s.split("\nchapters:", 1)[-1]
     if OUT.exists() and body(OUT.read_text(encoding="utf8")) == body(text): print("\nאין שינוי. האתר כבר מעודכן."); return
     OUT.parent.mkdir(exist_ok=True); tmp = OUT.with_suffix(".tmp"); tmp.write_text(text, encoding="utf8"); os.replace(tmp, OUT)

@@ -148,4 +148,12 @@ def load(xlsx, rep):
         where = e.pop("_where")
         for k in ("name", "bg", "ex", "notes", "md", "ped", "what", "ctx", "kw"): check_private(where, e.get(k, ""), rep)
         if e["id"] in pics: e["imgs"] = pics[e["id"]]
-    return exps, lists.get("פרק לימוד", [])
+    # Every list that a column uses is published in full. The intake form in the chem-sims repo reads them.
+    public = {}
+    for f in SCHEMA["experiments"]["fields"] + SCHEMA["sources"]["fields"]:
+        name = f.get("values")
+        if not name or name in public: continue
+        public[name] = list(dict.fromkeys(lists.get(name, [])))
+        if not public[name]: rep.add("warning", f"הרשימה ״{name}״ בלשונית ״{SCHEMA['lists_sheet']}״ חסרה או ריקה")
+        for v in public[name]: check_private(f"רשימות, {name}", v, rep)
+    return exps, public
