@@ -26,6 +26,8 @@ jobs:
       TITLE: העדכון האוטומטי נעצר
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # always start from the newest version, also when an old run is started again
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
