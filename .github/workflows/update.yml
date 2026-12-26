@@ -2,6 +2,8 @@ name: Update from sheet
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # every 15 minutes, away from the busy full hour
 
 permissions:
   contents: write   # save the new data
