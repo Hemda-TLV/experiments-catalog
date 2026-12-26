@@ -23,7 +23,9 @@ def cell_text(c):
     if v is None: return ""
     if isinstance(v, (datetime.date, datetime.datetime)): return v.strftime("%Y-%m-%d")
     if isinstance(v, float) and v.is_integer(): v = int(v)
-    return str(v).strip()
+    s = str(v).strip()
+    m = re.fullmatch(r'=HYPERLINK\(\s*"[^"]*"\s*[,;]\s*"([^"]*)"\s*\)', s, re.I)  # a link formula: read the text it shows
+    return m[1].strip() if m else s
 
 
 def split_list(s, known):
