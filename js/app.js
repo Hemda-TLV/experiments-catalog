@@ -4,8 +4,9 @@ const {date:SAVED_DATE,chapters:CHAPTERS,experiments:DATA}=window.CATALOG;
 document.querySelectorAll("[data-status]").forEach(e=>e.textContent=window.CATALOG_LIVE?"מעודכן מהגיליון":`עותק שמור מ-${SAVED_DATE}`);
 
 // Order comes from the number in the CHEM ID, compared as a number, so CHEM-1000 follows CHEM-999
-// Images come from the files in images/, named by experiment (CHEM-039.webp). The first one is the main image.
-DATA.forEach(d=>{const m=d.imgs&&d.imgs[0];d.img=m?`images/${m.f}`:"";d.imgS=m?`images/small/${m.f}`:"";d.credit=m&&m.c||"";});
+// Images come from the files in images/, named by experiment (CHEM-039.webp). The first one is the main image, on the card.
+// The experiment window shows the second one (CHEM-039-2.webp) when there is one, otherwise the main image.
+DATA.forEach(d=>{const m=d.imgs&&d.imgs[0];d.img=m?`images/${m.f}`:"";d.imgS=m?`images/small/${m.f}`:"";const w=d.imgs&&d.imgs[1]||m;d.win=w?`images/${w.f}`:"";d.winS=w?`images/small/${w.f}`:"";d.credit=w&&w.c||"";});
 DATA.forEach(d=>d.num=parseInt(String(d.id).split("-")[1],10)||0);
 const YEAR_ORDER=["תשע״ה","תשע״ו","תשע״ז","תשע״ח","תשע״ט","תש״פ","תשפ״א","תשפ״ב","תשפ״ג","תשפ״ד","תשפ״ה","תשפ״ו","תשפ״ז","תשפ״ח","תשפ״ט"];
 const yIdx=y=>{const i=YEAR_ORDER.indexOf(y);return i<0?999:i;};
@@ -198,23 +199,28 @@ const ICONS=[
 ];
 const FLASK=SV('<path d="M15 5h10M17 5v10L8 31a3 3 0 0 0 2.6 4.5h18.8A3 3 0 0 0 32 31l-9-16V5"/><path d="M11 26h18l3 5.5a3 3 0 0 1-2.6 4H10.6a3 3 0 0 1-2.6-4z" fill="currentColor" opacity=".35" stroke="none"/>');
 const iconFor=d=>{for(const m of d.methods)for(const [re,svg] of ICONS)if(re.test(m))return svg;return FLASK;};
-const plural=(n,one,many)=>n===1?one:`${n} ${many}`;
-function footBits(d){
-  const sims=d.src.filter(x=>x.t==="סימולציה").length;
-  const c={};d.src.forEach(x=>{const k=srcGroup(x);c[k]=(c[k]||0)+1;});
-  return [c.work?plural(c.work,"חומר עבודה","חומרי עבודה"):"",
-    (c.ext||0)+(c.sp||0)+(c.other||0)?plural((c.ext||0)+(c.sp||0)+(c.other||0),"מקור אחד","מקורות"):"",c.slide?"שקף לתלמידים":"",
-    c.reports?plural(c.reports,"דוח תלמידים","דוחות תלמידים")+(d.src.some(isLockedReport)?" "+STAFF_ONLY:""):"",
-    c.full?"תיאור מלא":"",c.media-sims>0?plural(c.media-sims,"סרטון","סרטונים"):"",sims?plural(sims,"סימולציה","סימולציות"):"",
-    d.folder?"תיקיית חומרים":"",d.rel.length?"ניסויים קשורים":""].filter(Boolean).join(" · ");}
-const card=d=>`<article class="card${d.img?" hasimg":""}">${d.img?`<div class="cimg"><img src="${esc(d.imgS)}" alt="" loading="lazy"></div>`:`<div class="cicon" style="--c:${tcol(d.topics[0])}">${iconFor(d)}</div>`}<div class="cbody">
-  <div class="crow"><span class="cid">${d.id}</span>${badge(d)}</div>
+// Materials on the card: one chip per source type, work materials first. Beyond MAX_MATS the rest are counted.
+const MAX_MATS=5;
+function materials(d){
+  const order=SRC_GROUPS.map(g=>g.key),m=new Map();
+  d.src.forEach(x=>{const g=srcGroup(x),label=g==="slide"?"שקף לתלמידים":x.t||"מקור",o=m.get(label)||{label,t:g==="slide"?"מצגת":x.t,n:0,at:order.indexOf(g),locked:false};
+    o.n++;o.locked=o.locked||isLockedReport(x);m.set(label,o);});
+  const all=[...m.values()].sort((a,b)=>a.at-b.at),text=o=>o.label+(o.n>1?` (${o.n})`:"")+(o.locked?" "+STAFF_ONLY:"");
+  // One hidden chip is shown instead of ״+1״
+  const show=all.length>MAX_MATS+1?all.slice(0,MAX_MATS):all,rest=all.slice(show.length);
+  return show.map(o=>`<span class="mat" style="--t:${srcType(o.t)[0]}">${srcType(o.t)[1]}${esc(text(o))}</span>`).join("")
+    +(rest.length?`<span class="mat rest" title="${esc(rest.map(text).join(", "))}">ועוד ${rest.length} סוגים</span>`:"")
+    +(d.folder?`<span class="mat" style="--t:var(--green)">${FOLDER_ICON}תיקיית חומרים</span>`:"")
+    +(d.rel.length?`<span class="mat rest">ניסויים קשורים</span>`:"");}
+const card=d=>{const by=sortNow(),mats=materials(d),date=by==="added"&&d.added?`נוסף ${fmtDate(d.added)}`:by==="content"&&d.content?`עודכן ${fmtDate(d.content)}`:"";
+  return `<article class="card${d.img?" hasimg":""}" style="--c:${tcol(d.topics[0])}">${d.img?`<div class="cimg"><img src="${esc(d.imgS)}" alt="" loading="lazy"></div>`:`<div class="cicon">${iconFor(d)}</div>`}<div class="cbody">
+  <div class="crow"><span class="cid">${d.id}</span><span class="lv">${d.levels.map(l=>esc(lvl(l))).join(" · ")}</span>${date?`<span class="cdate">${date}</span>`:""}${badge(d)}</div>
   <h3><button class="ttlbtn open" data-id="${d.id}">${richH(d.name)}</button></h3>
   ${summary(d)?`<p class="what">${richH(summary(d))}</p>`:""}
   <div class="tchips">${d.topics.slice(0,3).map(t=>`<span class="tchip" style="--c:${tcol(t)}"><i></i>${esc(t)}</span>`).join("")}${d.topics.length>3?`<span class="tchip">+${d.topics.length-3}</span>`:""}</div>
-  <div class="facts">${d.methods.length?`<span><b>שיטת מדידה:</b> ${d.methods.map(rich).join(", ")}</span>`:""}${d.ch.length?`<span><b>${d.ch.length>1?"פרקים":"פרק"}:</b> ${d.ch.map(esc).join(", ")}</span>`:""}<span><b>${d.levels.length>1?"רמות":"רמה"}:</b> ${d.levels.map(l=>esc(lvl(l).replace("רמה ",""))).join(", ")}</span>${d.years.length?`<span><b>בוצע:</b> ${esc(d.years[d.years.length-1])}${d.years.length>1?` ועוד ${d.years.length-1}`:""}</span>`:""}${sortNow()==="added"&&d.added?`<span><b>נוסף:</b> ${fmtDate(d.added)}</span>`:""}${sortNow()==="content"&&d.content?`<span><b>עודכן:</b> ${fmtDate(d.content)}</span>`:""}</div>
-  <div class="cfoot"><span>${footBits(d)}</span><button class="open" data-id="${d.id}">לפרטי הניסוי ←</button></div>
-</div></article>`;
+  <div class="facts">${d.methods.length?`<span><b>שיטת מדידה:</b> ${d.methods.map(rich).join(", ")}</span>`:""}${d.ch.length?`<span><b>${d.ch.length>1?"פרקים":"פרק"}:</b> ${d.ch.map(esc).join(", ")}</span>`:""}${d.years.length?`<span><b>בוצע:</b> ${esc(d.years[d.years.length-1])}${d.years.length>1?` ועוד ${d.years.length-1}`:""}</span>`:""}</div>
+  <div class="cfoot"><div class="mats">${mats}</div><button class="open" data-id="${d.id}">לפרטי הניסוי ←</button></div>
+</div></article>`;};
 
 function render(){
   renderNav();
@@ -267,28 +273,35 @@ function rich(s){s=String(s||"");let out="",last=0;for(const m of s.matchAll(LTR
 const secHash=()=>section==="all"?"":"#s-"+section;
 // Opening an experiment adds a history entry, so the browser's Back button closes the window
 function setHash(h,push){try{const u=h||location.pathname+location.search;if(push)history.pushState({dlg:1},"",u);else history.replaceState(h&&/^#CHEM-/.test(h)?history.state:null,"",u);}catch(e){}}
-// Material cards: one small icon per source type
+// One icon and one colour per source type, by the ״סוג מקור״ list in the sheet. The type name is always written next to the icon.
 const SI=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const SRC_ICON={
- doc:SI('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 15.5h5M10 9h2"/>'),
- folder:SI('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
- play:SI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/>'),
- image:SI('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>'),
- report:SI('<path d="M6 3h9l3 3v15H6z"/><path d="M9 16v-3M12 16v-6M15 16v-4"/>'),
- list:SI('<rect x="6" y="4" width="12" height="17" rx="1.5"/><path d="M9 3h6v3H9zM9 11h6M9 14.5h6M9 18h3"/>'),
- link:SI('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')
+const PAGE_PATH='<path d="M12 21H6V3h8l4 4v4"/><path d="M14 3v4h4"/>';
+const FOLDER_ICON=SI('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
+const SRC_TYPES={
+ "מאמר":["#2563eb",SI('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14h6M9 17h4"/>')],
+ "חומר נלווה":["#78716c",SI('<path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-7.9 7.9a1.6 1.6 0 0 1-2.2-2.2l7.1-7.1"/>')],
+ "סרטון":["#dc2626",SI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/>')],
+ "אנימציה":["#be185d",SI('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9.7h4M3 14.3h4M17 9.7h4M17 14.3h4"/>')],
+ "תמונה":["#a21caf",SI('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>')],
+ "דוח תלמידים":["#7c3aed",SI('<path d="M12 5L2 10l10 5 10-5z"/><path d="M6 12.5V17c3.5 2.6 8.5 2.6 12 0v-4.5M22 10v5"/>')],
+ "הוראות ניסוי":["#0f766e",SI('<path d="M9 3h6M10 3v6l-5.3 9.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.6-2.8L14 9V3"/><path d="M7.5 15h9"/>')],
+ "הוראות ללבורנט":["#4d7c0f",SI('<path d="M4 3h6M14 3h6M5 3v14.5a2 2 0 0 0 4 0V3M15 3v14.5a2 2 0 0 0 4 0V3M5 12h4M15 9h4"/>')],
+ "תיאור מלא":["#475569",SI('<path d="M4 6h16M4 10h16M4 14h16M4 18h9"/>')],
+ "דף עבודה לתלמיד":["#a16207",SI(PAGE_PATH+'<path d="M9 11h4M9 14.5h2"/><path d="M20.5 13.5l-5.5 5.5-2 .6.6-2 5.5-5.5z"/>')],
+ "תשובות לדף עבודה":["#15803d",SI(PAGE_PATH+'<path d="M9 11h4M9 14.5h2"/><path d="M13 18l2.5 2.5 5-5.5"/>')],
+ "מצגת":["#c2410c",SI('<path d="M3 4h18M4.5 4v11h15V4M12 15v3M8 21l4-3 4 3"/>')],
+ "סימולציה":["#0e7490",SI('<circle cx="12" cy="12" r="1.5" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>')],
+ "נתונים ותוצאות לדוגמה":["#4f46e5",SI('<path d="M4 3v17h17"/><path d="M7.5 15.5l4-4.5 3 2.5 5-7"/>')],
+ "מדריך למורה":["#1e40af",SI('<path d="M12 6.5C10 5 7 4.5 3 4.5V18c4 0 7 .5 9 2 2-1.5 5-2 9-2V4.5c-4 0-7 .5-9 2zM12 6.5V20"/>')],
+ "רקע לתלמיד והכנה למבחן בעל פה":["#92400e",SI('<path d="M4 4h16v12h-9l-5 4.5V16H4z"/><path d="M8 8.5h8M8 12h5"/>')]
 };
-function srcIcon(x,g){
-  if(g==="media")return x.t==="תמונה"?SRC_ICON.image:SRC_ICON.play;
-  if(g==="reports")return SRC_ICON.report;
-  if(g==="slide")return SRC_ICON.image;
-  if(g==="work")return SRC_ICON.list;
-  if(/sharepoint\.com\/:f:|AllItems\.aspx/.test(x.url||"")&&!/\.[a-z0-9]{2,5}($|&)/i.test(x.url||""))return SRC_ICON.folder;
-  if(x.t==="מאמר")return SRC_ICON.doc;
-  return SRC_ICON.link;}
-function srcItem(x,g){
+// A type that was added to the sheet and has no icon here yet
+const OTHER_TYPE=["var(--muted)",SI('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')];
+const srcType=t=>Object.hasOwn(SRC_TYPES,t)?SRC_TYPES[t]:OTHER_TYPE;
+const srcIcon=t=>{const [color,svg]=srcType(t);return `<span class="sico" style="--t:${color}">${svg}</span>`;};
+function srcItem(x){
   const meta=[x.y||"",x.t+(isLockedReport(x)?" "+STAFF_ONLY:""),isSP(x.url)?"הענן של חמד״ע":""].filter(Boolean).map(esc).join(" · ");
-  const inner=`<span class="sico">${srcIcon(x,g)}</span><span class="stxt"><strong dir="auto">${esc(x.title)}</strong><small>${meta}${x.url?"":" · אין קישור בגיליון"}</small>${x.d?`<span class="sdesc" dir="auto">${esc(x.d)}</span>`:""}</span>`;
+  const inner=`${srcIcon(x.t)}<span class="stxt"><strong dir="auto">${esc(x.title)}</strong><small>${meta}${x.url?"":" · אין קישור בגיליון"}</small>${x.d?`<span class="sdesc" dir="auto">${esc(x.d)}</span>`:""}</span>`;
   return x.url?`<a class="scard" href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="scard nolink">${inner}</div>`;}
 function openDetail(id){
   const d=DATA.find(x=>x.id===id);if(!d)return;
@@ -301,22 +314,21 @@ function openDetail(id){
   const groups=SRC_GROUPS.filter(g=>g.key!=="full"&&g.key!=="slide").map(g=>({g,items:d.src.filter(x=>srcGroup(x)===g.key)})).filter(x=>x.items.length);
   const slides=d.src.filter(x=>srcGroup(x)==="slide");
   const fulls=d.src.filter(x=>srcGroup(x)==="full"&&x.url);
-  const fullBtns=fulls.length?`<div class="fullrow">${fulls.map(x=>`<a class="act" href="${esc(x.url)}" target="_blank" rel="noopener">${SRC_ICON.doc}${fulls.length>1?esc(x.title):"תיאור מלא"}</a>`).join("")}</div>`:"";
+  const fullBtns=fulls.length?`<div class="fullrow">${fulls.map(x=>`<a class="act" href="${esc(x.url)}" target="_blank" rel="noopener">${srcType("תיאור מלא")[1]}${fulls.length>1?esc(x.title):"תיאור מלא"}</a>`).join("")}</div>`:"";
   const rels=d.rel.map(r=>DATA.find(x=>x.id===r)).filter(Boolean);
   const longBg=(d.bg||"").length>250;
   const dlg=document.getElementById("dlg");
   dlg.style.setProperty("--c",tcol(d.topics[0]));
-  dlg.innerHTML=`<div class="dhead${d.img?" withimg":""}">
+  dlg.innerHTML=`<div class="dhead">
      <div class="dmain">
-       <div class="dtop">${d.img?"":`<span class="dicon">${iconFor(d)}</span>`}<div class="dmeta"><span class="cid">${d.id}</span>${badge(d)}</div></div>
+       <div class="dtop"><span class="dicon">${iconFor(d)}</span><div class="dmeta"><span class="cid">${d.id}</span>${badge(d)}</div></div>
        <h2 id="dtitle">${rich(d.name)}</h2>
        ${d.what?`<p class="dwhat">${richH(d.what)}</p>`:""}
-       <div class="dact">${d.folder?`<a class="act primary" href="${esc(d.folder)}" target="_blank" rel="noopener">${SRC_ICON.folder}${isSP(d.folder)?"תיקיית החומרים בענן של חמד״ע":"קישור לחומרים"}</a>`:`<span class="nofolder">אין תיקיית חומרים</span>`}</div>
+       <div class="dact">${d.folder?`<a class="act primary" href="${esc(d.folder)}" target="_blank" rel="noopener">${FOLDER_ICON}${isSP(d.folder)?"תיקיית החומרים בענן של חמד״ע":"קישור לחומרים"}</a>`:`<span class="nofolder">אין תיקיית חומרים</span>`}</div>
      </div>
-     ${d.img?`<a class="dthumb" href="${esc(d.img)}" target="_blank" rel="noopener" title="הצגת התמונה בגודל מלא"><img src="${esc(d.imgS)}" alt="${esc(d.name)}"></a>`:""}
      <button class="close" aria-label="סגירה">×</button></div>
    <div class="dbody">
-     <div class="facts2">
+     <div class="dtopbody${d.win?" withimg":""}">${d.win?`<figure class="dfig"><a href="${esc(d.win)}" target="_blank" rel="noopener" title="הצגת התמונה בגודל מלא"><img src="${esc(d.winS)}" alt="${esc((d.credit?d.credit+": ":"")+d.name)}"></a>${d.credit?`<figcaption>${esc(d.credit)}</figcaption>`:""}</figure>`:""}<div class="facts2">
        ${row("פרק לימוד",d.ch.map(v=>chip("ch",v)).join(""),d.ch.length>2)}
        ${row("רמה",d.levels.map(v=>chip("levels",v,lvl(v))).join(""))}
        ${row("שיטת מדידה",d.methods.map(v=>chip("methods",v)).join("")+(d.md&&norm(d.md)!==norm(d.methods.join(" "))?`<details class="mdet"><summary>פירוט המדידה</summary><div>${rich(d.md)}</div></details>`:""))}
@@ -324,17 +336,16 @@ function openDetail(id){
        ${row("שנים",d.years.map(v=>chip("years",v)).join(""))}
        ${row("נושאים",d.topics.map(t=>`<button class="fchip topic" data-k="topics" data-v="${esc(t)}" style="--c:${tcol(t)}" title="הצגת כל הניסויים: ${esc(t)}"><i></i>${esc(t)}</button>`).join(""),true)}
        <p class="fhint">לחיצה על תגית מציגה את כל הניסויים שלה.</p>
-     </div>
+     </div></div>
      ${d.bg?`<section class="sec"><h3>רקע וכיוון לחקר</h3><div class="ptext${longBg?" clamp":""}" id="bgtext">${txt(d.bg)}</div>${longBg?`<button class="link more-text" id="bgmore" aria-expanded="false" aria-controls="bgtext">קריאת המשך</button>`:""}${fullBtns}</section>`:(fullBtns?`<section class="sec"><h3>תיאור מלא</h3>${fullBtns}</section>`:"")}
      ${(d.ctx||"").trim()?`<section class="sec"><h3>איפה זה פוגש אותנו</h3><div class="ptext">${txt(d.ctx)}</div></section>`:""}
-     ${slides.length?`<section class="sec"><h3>שקף לתלמידים</h3><div class="scards">${slides.map(i=>srcItem(i,"slide")).join("")}</div></section>`:""}
+     ${slides.length?`<section class="sec"><h3>שקף לתלמידים</h3><div class="scards">${slides.map(i=>srcItem(i)).join("")}</div></section>`:""}
      ${d.notes?`<section class="sec callout"><h3>הערות לביצוע</h3><div class="ptext">${txt(d.notes)}</div></section>`:""}
      ${d.ex?`<section class="sec"><h3>ביצוע בחמד״ע</h3><div class="ptext">${txt(d.ex)}</div></section>`:""}
      ${d.ped?`<section class="sec"><h3>הערות פדגוגיות</h3><div class="ptext">${txt(d.ped)}</div></section>`:""}
-     ${d.credit?`<p class="safety">תמונה: ${esc(d.credit)}</p>`:""}
     <p class="safety">אין לבצע ניסוי ללא אישור והשגחה של מורה לכימיה</p>
      ${[d.folder,...d.src.map(x=>x.url)].some(isSP)?`<p class="safety">חלק מהקישורים פתוחים לצוות חמד״ע בלבד</p>`:""}
-     ${groups.map(x=>`<section class="sec"><h3>${x.g.label}</h3><div class="scards">${x.items.map(i=>srcItem(i,x.g.key)).join("")}</div></section>`).join("")}
+     ${groups.map(x=>`<section class="sec"><h3>${x.g.label}</h3><div class="scards">${x.items.map(i=>srcItem(i)).join("")}</div></section>`).join("")}
      ${rels.length?`<section class="sec"><h3>ניסויים קשורים</h3><div class="rels">${rels.map(r=>`<button class="rel" data-rel="${r.id}"><span class="cid">${r.id}</span><span>${rich(r.name)}</span></button>`).join("")}</div></section>`:""}
    </div>`;
   dlg.dataset.id=d.id;
