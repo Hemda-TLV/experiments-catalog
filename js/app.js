@@ -332,6 +332,7 @@ function openDetail(id){
      ${d.ped?`<section class="sec"><h3>הערות פדגוגיות</h3><div class="ptext">${txt(d.ped)}</div></section>`:""}
      ${d.credit?`<p class="safety">תמונה: ${esc(d.credit)}</p>`:""}
     <p class="safety">אין לבצע ניסוי ללא אישור והשגחה של מורה לכימיה</p>
+     ${[d.folder,...d.src.map(x=>x.url)].some(isSP)?`<p class="safety">חלק מהקישורים פתוחים לצוות חמד״ע בלבד</p>`:""}
      ${groups.map(x=>`<section class="sec"><h3>${x.g.label}</h3><div class="scards">${x.items.map(i=>srcItem(i,x.g.key)).join("")}</div></section>`).join("")}
      ${rels.length?`<section class="sec"><h3>ניסויים קשורים</h3><div class="rels">${rels.map(r=>`<button class="rel" data-rel="${r.id}"><span class="cid">${r.id}</span><span>${rich(r.name)}</span></button>`).join("")}</div></section>`:""}
    </div>`;
