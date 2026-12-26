@@ -1,6 +1,7 @@
 // Data comes from data/experiments.js, generated from the sheet by tools/update.py.
-const {date:SHEET_DATE,chapters:CHAPTERS,experiments:DATA}=window.CATALOG;
-document.querySelectorAll("[data-date]").forEach(e=>e.textContent=SHEET_DATE);
+const {date:SAVED_DATE,chapters:CHAPTERS,experiments:DATA}=window.CATALOG;
+// Tells whether the page shows the sheet as it is now, or the saved copy (see js/live.js)
+document.querySelectorAll("[data-status]").forEach(e=>e.textContent=window.CATALOG_LIVE?"מעודכן מהגיליון":`עותק שמור מ-${SAVED_DATE}`);
 
 // Order comes from the number in the CHEM ID, compared as a number, so CHEM-1000 follows CHEM-999
 // Images come from the files in images/, named by experiment (CHEM-039.webp). The first one is the main image.
