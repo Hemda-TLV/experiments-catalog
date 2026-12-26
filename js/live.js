@@ -1,7 +1,7 @@
 // Reads the sheet itself when the page opens, so a refresh shows the latest text.
 // The saved copy in data/experiments.js is used when the sheet cannot be read, takes too long, or fails a check.
 // The columns and rules come from tools/schema.json, the same file that tools/update.py uses. Keep the checks here in step with tools/catalog.py.
-const LIVE={sheet:"https://docs.google.com/spreadsheets/d/1YefdTfxXTvwcdLEbZ8Rm_EP0h9L3ysHinStks4u8NVw/export?format=xlsx",wait:5000};
+const LIVE={schema:new URL("../tools/schema.json",document.currentScript.src).href,sheet:"https://docs.google.com/spreadsheets/d/1YefdTfxXTvwcdLEbZ8Rm_EP0h9L3ysHinStks4u8NVw/export?format=xlsx",wait:5000};
 
 // An xlsx file is a zip of XML files
 async function unzip(buf){
@@ -56,10 +56,21 @@ function splitList(s,known){
 // Any suspected personal detail stops the live reading; the saved copy stays on the page
 const PERSONAL=()=>["[\\p{L}\\d_.+-]+@[\\p{L}\\d_-]+\\.[\\p{L}\\d_.]+","(?<![\\d.])0\\d{1,2}-?\\d{7}(?!\\d)","(?<![\\d.])\\d{9}(?!\\d)","פרופ[׳']|ד[״\"]ר ","תלמיד(?:ה|ים|ות)? בשם|ת\\.?ז\\.?\\s*\\d|שמות התלמידים"].map(p=>new RegExp(p,"u"));
 
-function buildCatalog(tabs,schema,saved){
-  const stop=m=>{throw Error(m);},personal=PERSONAL(),check=(where,t)=>{if(personal.some(p=>p.test(t||"")))stop(where+": possible personal detail");};
+const stop=m=>{throw Error(m);};
+function checker(){const personal=PERSONAL();return (where,t)=>{if(personal.some(p=>p.test(t||"")))stop(where+": possible personal detail");};}
+// Every list that a column uses, in full
+function publicLists(lists,schema,check){
+  const pub={};
+  for(const f of [...schema.experiments.fields,...schema.sources.fields])if(f.values&&!pub[f.values]){pub[f.values]=[...new Set(lists[f.values]||[])];pub[f.values].forEach(v=>check("lists",v));}
+  return pub;
+}
+function readLists(tabs,schema){
   const lists={},L=tabs[schema.lists_sheet]||stop("lists tab is missing");
   (L[0]||[]).forEach((h,i)=>{if(h&&h.t)lists[h.t]=L.slice(1).map(r=>r[i]&&r[i].t).filter(Boolean);});
+  return lists;
+}
+function buildCatalog(tabs,schema,saved){
+  const check=checker(),lists=readLists(tabs,schema);
   const read=part=>{
     const spec=schema[part],rows=tabs[spec.sheet]||stop(spec.sheet+" tab is missing"),head=Array.from(rows[0]||[],c=>c?c.t:"");
     if(head.some((h,i)=>h&&head.indexOf(h)!==i))stop("a column appears twice");
@@ -92,15 +103,22 @@ function buildCatalog(tabs,schema,saved){
   for(const {exp,...s} of read("sources")){check(exp,s.d);(byId.get(exp)||stop("source of an unknown experiment "+exp)).src.push(s);}
   // Images are files in this site, so they come from the saved copy
   for(const o of saved.experiments)if(o.imgs&&byId.has(o.id))byId.get(o.id).imgs=o.imgs;
-  const pub={};for(const f of [...schema.experiments.fields,...schema.sources.fields])if(f.values&&!pub[f.values]){pub[f.values]=[...new Set(lists[f.values]||[])];pub[f.values].forEach(v=>check("lists",v));}
-  return {date:saved.date,chapters:lists["פרק לימוד"]||[],lists:pub,experiments:exps};
+  return {date:saved.date,chapters:lists["פרק לימוד"]||[],lists:publicLists(lists,schema,check),experiments:exps};
 }
 
-async function liveCatalog(){
+async function loadSheet(){
   const stopper=new AbortController(),timer=setTimeout(()=>stopper.abort(),LIVE.wait),get=async(u,o)=>{const r=await fetch(u,{signal:stopper.signal,...o});if(!r.ok)throw Error("status "+r.status);return r;};
   try{
-    const [buf,schema]=await Promise.all([get(LIVE.sheet,{credentials:"omit",cache:"no-store"}).then(r=>r.arrayBuffer()),get("tools/schema.json").then(r=>r.json())]);
-    window.CATALOG=buildCatalog(await readTabs(buf),schema,window.CATALOG);window.CATALOG_LIVE=true;
-  }catch(e){console.warn("Using the saved copy:",e.message);}
-  finally{clearTimeout(timer);}
+    const [buf,schema]=await Promise.all([get(LIVE.sheet,{credentials:"omit",cache:"no-store"}).then(r=>r.arrayBuffer()),get(LIVE.schema).then(r=>r.json())]);
+    return [await readTabs(buf),schema];
+  }finally{clearTimeout(timer);}
+}
+async function liveCatalog(){
+  try{const [tabs,schema]=await loadSheet();window.CATALOG=buildCatalog(tabs,schema,window.CATALOG);window.CATALOG_LIVE=true;}
+  catch(e){console.warn("Using the saved copy:",e.message);}
+}
+// For the intake form in the chem-sims repo: only the lists, so a mistake in an experiment row does not hold them back. Null when the sheet cannot be read.
+async function liveLists(){
+  try{const [tabs,schema]=await loadSheet();return publicLists(readLists(tabs,schema),schema,checker());}
+  catch(e){console.warn("Using the saved lists:",e.message);return null;}
 }
