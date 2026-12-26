@@ -64,3 +64,10 @@ jobs:
           for n in $(gh issue list --state open --json number,title --jq ".[] | select(.title==\"$TITLE\").number"); do
             gh issue close "$n" --comment "נפתר. האתר מעודכן."
           done
+
+      # A person who pressed the button sees a red mark. Scheduled runs only keep the one report above.
+      - name: Show that the update was stopped
+        if: steps.sheet.outputs.ok == 'false' && github.event_name == 'workflow_dispatch'
+        run: |
+          cat "$REPORT"
+          exit 1
