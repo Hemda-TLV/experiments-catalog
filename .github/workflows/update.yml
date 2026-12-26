@@ -1,0 +1,66 @@
+name: Update from sheet
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # save the new data
+  pages: write      # ask GitHub Pages to publish it
+  issues: write     # report a problem in the sheet
+
+concurrency:
+  group: update-from-sheet
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      REPORT: ${{ github.workspace }}/../report.txt
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TZ: Asia/Jerusalem
+      TITLE: העדכון האוטומטי נעצר
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r tools/requirements.txt
+
+      - name: Read and check the sheet
+        id: sheet
+        run: |
+          if tools/fetch_and_update.sh; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Someone may be in the middle of editing. On a scheduled run, try once more before reporting.
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            sleep 600
+            if tools/fetch_and_update.sh; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.sheet.outputs.ok == 'true'
+        run: |
+          if git diff --quiet -- data; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Update data from the sheet (automatic)" -- data
+          git pull -q --rebase
+          git push -q
+          gh api -X POST "repos/$GH_REPO/pages/builds" > /dev/null
+
+      - name: Report a problem, once
+        if: steps.sheet.outputs.ok == 'false'
+        run: |
+          n=$(gh issue list --state open --json number,title --jq "map(select(.title==\"$TITLE\"))[0].number // empty")
+          if [ -z "$n" ]; then gh issue create --title "$TITLE" --body-file "$REPORT" --assignee eitankrein
+          else gh issue edit "$n" --body-file "$REPORT"; fi
+
+      - name: Close a solved problem
+        if: steps.sheet.outputs.ok == 'true'
+        run: |
+          for n in $(gh issue list --state open --json number,title --jq ".[] | select(.title==\"$TITLE\").number"); do
+            gh issue close "$n" --comment "נפתר. האתר מעודכן."
+          done

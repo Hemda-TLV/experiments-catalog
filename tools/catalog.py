@@ -14,7 +14,7 @@ IMAGE = re.compile(r"^(CHEM-\d{3,})(?:-(\d+))?\.webp$")
 
 class Report:
     """Errors stop the update. Warnings and items for a person to look at do not."""
-    def __init__(self): self.errors, self.warnings, self.look = [], [], []
+    def __init__(self, hide=False): self.errors, self.warnings, self.look, self.hide = [], [], [], hide  # hide: never print a suspected personal detail
     def add(self, level, text): {"error": self.errors, "warning": self.warnings, "look": self.look}[level].append(text)
 
 
@@ -94,7 +94,7 @@ PRIVATE = [("error", r"[\w.+-]+@[\w-]+\.[\w.]+", "כתובת מייל"), ("error
 def check_private(where, text, rep):
     for level, pat, what in PRIVATE:
         m = re.search(pat, text)
-        if m: rep.add(level, f"{where}: {what} (״{text[max(0, m.start()-15):m.end()+20].strip()}״)")
+        if m: rep.add(level, f"{where}: {what}" if rep.hide else f"{where}: {what} (״{text[max(0, m.start()-15):m.end()+20].strip()}״)")
 
 
 def images(ids, rep):
