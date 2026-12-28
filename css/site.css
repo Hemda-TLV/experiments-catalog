@@ -208,7 +208,7 @@ a.scard:hover{border-color:var(--green)}
 .compact .cbody{gap:3px;padding:10px 16px}
 .compact .card h3{font-size:1.08rem}
 .compact .facts{font-size:.9rem}
-.compact .what,.compact .tchips,.compact .cfoot{display:none}
+.compact .what,.compact .tline,.compact .cfoot{display:none}
 .foot{color:var(--muted);font-size:.88rem;padding-block:0 32px}
 .skip{position:absolute;right:-999px;top:0;background:var(--surface);color:var(--green);padding:10px 16px;z-index:5}
 .skip:focus{right:16px}
@@ -239,3 +239,11 @@ a.scard:hover{border-color:var(--green)}
 .fold>summary:focus-visible{outline:3px solid var(--green);outline-offset:2px;border-radius:12px}
 .foldin{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}
 .foldin h3{margin:0 0 6px;font-size:1rem;font-weight:800}
+
+/* The list is calm: colour is kept for the status tag. Source type colours appear in the experiment window. */
+.card{--c:var(--green)}
+.cicon{background:var(--panel)}
+.tline{font-size:.92rem;color:var(--muted)}
+.cfoot .mat{--i:var(--green);background:var(--surface);border:1px solid var(--line)}
+.cfoot a.mat:hover,.cfoot button.mat:hover{background:var(--panel);border-color:var(--green)}
+.cfoot button.mat.rest{border-color:transparent;background:none}

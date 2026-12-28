@@ -209,13 +209,16 @@ const FLASK=SV('<path d="M15 5h10M17 5v10L8 31a3 3 0 0 0 2.6 4.5h18.8A3 3 0 0 0 
 const iconFor=d=>{for(const m of d.methods)for(const [re,svg] of ICONS)if(re.test(m))return svg;return FLASK;};
 // Materials as chips, one per source type, work materials first. On the card and at the top of the experiment window.
 // One item opens directly. Several items, or one without a link, lead to their place in the experiment window.
-const MAX_MATS=5;
+const MAX_MATS=3;
+// With only a few chips on a card, these come first
+const CARD_FIRST=["מדריך למורה","דף עבודה לתלמיד","סימולציה","סרטון","תיאור מלא","מאמר"];
+const cardRank=l=>{const i=CARD_FIRST.indexOf(l);return i<0?99:i;};
 const LOCK='<svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" role="img" aria-label="נדרשת כניסה לחשבון חמד״ע"><title>נדרשת כניסה לחשבון חמד״ע</title><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function materials(d,inWindow){
   const order=SRC_GROUPS.map(g=>g.key),m=new Map();
   d.src.forEach(x=>{const g=srcGroup(x),label=g==="slide"?"שקף לתלמידים":x.t||"מקור",o=m.get(label)||{label,t:g==="slide"?"מצגת":x.t,g,items:[],at:order.indexOf(g)};
     o.items.push(x);o.at=Math.min(o.at,order.indexOf(g));o.g=order[o.at];m.set(label,o);});
-  const all=[...m.values()].sort((a,b)=>a.at-b.at),text=o=>o.label+(o.items.length>1?` (${o.items.length})`:"")+(o.items.some(isLockedReport)?" "+STAFF_ONLY:"");
+  const all=[...m.values()].sort((a,b)=>(inWindow?0:cardRank(a.label)-cardRank(b.label))||a.at-b.at),text=o=>o.label+(o.items.length>1?` (${o.items.length})`:"")+(o.items.some(isLockedReport)?" "+STAFF_ONLY:"");
   const go=(key,cls,style,inner,title)=>`<button class="mat ${cls}" data-id="${d.id}" data-go="${key}" ${style} ${title?`title="${esc(title)}"`:""}>${inner}</button>`;
   const link=(url,style,inner,title)=>`<a class="mat" href="${esc(url)}" target="_blank" rel="noopener" ${style} ${title?`title="${esc(title)}"`:""}>${inner}</a>`;
   // One hidden chip is shown instead of ״+1״
@@ -226,11 +229,11 @@ function materials(d,inWindow){
     +(!inWindow&&d.folder?link(d.folder,'style="--t:var(--green)"',FOLDER_ICON+"<span>תיקיית חומרים</span>"+(isSP(d.folder)?LOCK:"")):"")
     +(d.rel.some(r=>DATA.some(x=>x.id===r))?go("rel",inWindow?"":"rest",'style="--t:var(--green)"',inWindow?`<span>ניסויים קשורים (${d.rel.filter(r=>DATA.some(x=>x.id===r)).length})</span>`:"ניסויים קשורים"):"");}
 const card=d=>{const by=sortNow(),mats=materials(d),date=by==="added"&&d.added?`נוסף ${fmtDate(d.added)}`:by==="content"&&d.content?`עודכן ${fmtDate(d.content)}`:"";
-  return `<article class="card${d.img?" hasimg":""}" style="--c:${tcol(d.topics[0])}">${d.img?`<div class="cimg"><img src="${esc(d.imgS)}" alt="" loading="lazy"></div>`:`<div class="cicon">${iconFor(d)}</div>`}<div class="cbody">
+  return `<article class="card${d.img?" hasimg":""}">${d.img?`<div class="cimg"><img src="${esc(d.imgS)}" alt="" loading="lazy"></div>`:`<div class="cicon">${iconFor(d)}</div>`}<div class="cbody">
   <div class="crow"><span class="cid">${d.id}</span><span class="lv">${d.levels.map(l=>esc(lvl(l))).join(" · ")}</span>${date?`<span class="cdate">${date}</span>`:""}${badge(d)}</div>
   <h3><button class="ttlbtn open" data-id="${d.id}">${richH(d.name)}</button></h3>
   ${summary(d)?`<p class="what">${richH(summary(d))}</p>`:""}
-  <div class="tchips">${d.topics.slice(0,3).map(t=>`<span class="tchip" style="--c:${tcol(t)}"><i></i>${esc(t)}</span>`).join("")}${d.topics.length>3?`<span class="tchip">+${d.topics.length-3}</span>`:""}</div>
+  <div class="tline">${d.topics.slice(0,3).map(esc).join(" · ")}${d.topics.length>3?` · ועוד ${d.topics.length-3}`:""}</div>
   <div class="facts">${d.methods.length?`<span><b>שיטת מדידה:</b> ${d.methods.map(rich).join(", ")}</span>`:""}${d.ch.length?`<span><b>${d.ch.length>1?"פרקים":"פרק"}:</b> ${d.ch.map(esc).join(", ")}</span>`:""}${d.years.length?`<span><b>בוצע:</b> ${esc(d.years[d.years.length-1])}${d.years.length>1?` ועוד ${d.years.length-1}`:""}</span>`:""}</div>
   <div class="cfoot"><div class="mats">${mats}</div><button class="open" data-id="${d.id}">לפרטי הניסוי ←</button></div>
 </div></article>`;};
