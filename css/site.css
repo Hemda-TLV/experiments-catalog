@@ -6,12 +6,8 @@
   --l1:#e07a5f; --l2:#e3b23c; --l3:#3d9a8b; --l4:#4f8fc0; --l5:#8a6fc7; --l6:#d65f8a; --heroBg:#e4eee6;
   --body:"Assistant",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121815; --surface:#1a221e; --panel:#1f2a25; --ink:#e7ece9; --muted:#9eaaa4; --line:#2c3833;
-  --green:#5fb39b; --green-ink:#0f1a16; --gold:#d8b452; --badge:#3a3222; --badge-ink:#e8d6ad; --ok:#1d3a30; --ok-ink:#9ad8c4; --l1:#f0957b; --l2:#efc65a; --l3:#5cc2b0; --l4:#78aee0; --l5:#ab94e6; --l6:#ee86ad; --heroBg:#1a2a24; --t-mix:58%; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#121815; --surface:#1a221e; --panel:#1f2a25; --ink:#e7ece9; --muted:#9eaaa4; --line:#2c3833;
-  --green:#5fb39b; --green-ink:#0f1a16; --gold:#d8b452; --badge:#3a3222; --badge-ink:#e8d6ad; --ok:#1d3a30; --ok-ink:#9ad8c4; --l1:#f0957b; --l2:#efc65a; --l3:#5cc2b0; --l4:#78aee0; --l5:#ab94e6; --l6:#ee86ad; --heroBg:#1a2a24; --t-mix:58%; color-scheme:dark}
+/* Always the light colours, also on a computer set to dark */
+:root{color-scheme:light only}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 img,svg{max-width:100%}
@@ -101,6 +97,10 @@ button.tchip:hover{outline:1px solid var(--c)}
 .mats{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 260px;min-width:0}
 .mat{--i:color-mix(in srgb,var(--t) var(--t-mix),#fff);display:inline-flex;align-items:center;gap:5px;font-size:.86rem;line-height:1.4;color:var(--ink);background:color-mix(in srgb,var(--i) 10%,var(--surface));border-radius:8px;padding:2px 8px}
 .mat svg{width:17px;height:17px;flex:none;color:var(--i)}
+a.mat,button.mat{font-family:inherit;border:1px solid color-mix(in srgb,var(--i) 26%,var(--surface));text-decoration:none;cursor:pointer;min-height:30px;transition:background .15s,border-color .15s}
+a.mat:hover,button.mat:hover{background:color-mix(in srgb,var(--i) 20%,var(--surface));border-color:var(--i)}
+button.mat.rest{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.mat svg.lock,.act svg.lock{width:13px;height:13px;color:inherit;opacity:.65}
 .mat.rest{background:none;color:var(--muted);padding-inline:2px}
 .open{font:inherit;font-weight:700;background:none;border:0;color:var(--green);cursor:pointer;padding:0}
 .endrow{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
@@ -165,7 +165,7 @@ dialog{--c:var(--l3)}
 .facts2 .fhint{font-size:.84rem}
 .sec h3{margin:0 0 8px;font-size:1.08rem;font-weight:800;color:var(--ink)}
 .ptext{max-width:68ch}
-.ptext.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.ptext.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .more-text{margin-top:6px;font-size:.95rem}
 .callout{background:color-mix(in srgb,var(--gold) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));border-radius:14px;padding:14px 18px}
 .callout h3{color:var(--badge-ink);display:flex;align-items:center;gap:8px}
@@ -221,3 +221,21 @@ a.scard:hover{border-color:var(--green)}
   .main .in{gap:16px;padding-bottom:24px}aside{padding:14px;gap:12px}
 }
 @media (max-width:600px){.dhead h2{font-size:1.3rem}.dhead{padding-inline:18px}.dbody{padding-inline:18px}}
+
+/* Experiment window: shortcuts at the top, folded details at the end */
+.nb{white-space:nowrap}
+.jumps{flex:none}
+.jumps .mat{background:var(--surface)}
+.notices{display:flex;flex-direction:column;gap:2px}
+.sec{scroll-margin-top:16px;outline:none}
+.sec.hit{animation:hit 1.6s ease-out;border-radius:10px}
+@keyframes hit{0%,40%{box-shadow:0 0 0 8px color-mix(in srgb,var(--c) 18%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+@media (prefers-reduced-motion:reduce){.sec.hit{animation:none}}
+.fold{border:1px solid var(--line);border-radius:12px}
+.fold>summary{cursor:pointer;list-style:none;padding:12px 16px;font-weight:700;display:flex;justify-content:space-between;gap:12px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"▾";color:var(--muted)}
+.fold[open]>summary::after{content:"▴"}
+.fold>summary:focus-visible{outline:3px solid var(--green);outline-offset:2px;border-radius:12px}
+.foldin{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}
+.foldin h3{margin:0 0 6px;font-size:1rem;font-weight:800}

@@ -7,6 +7,10 @@ document.querySelectorAll("[data-status]").forEach(e=>e.textContent=window.CATAL
 // Images come from the files in images/, named by experiment (CHEM-039.webp). The first one is the main image, on the card.
 // The experiment window shows the second one (CHEM-039-2.webp) when there is one, otherwise the main image.
 DATA.forEach(d=>{const m=d.imgs&&d.imgs[0];d.img=m?`images/${m.f}`:"";d.imgS=m?`images/small/${m.f}`:"";const w=d.imgs&&d.imgs[1]||m;d.win=w?`images/${w.f}`:"";d.winS=w?`images/small/${w.f}`:"";d.credit=w&&w.c||"";});
+// Texts that came from the old Word file say ״סעיף 71״. The number is the CHEM number, so the site says ״ניסוי 71״.
+const NUMS="\\d{1,4}(?:(?:,\\s*|\\s+)(?:ו[-־])?\\d{1,4})*(?![\\d.]\\d|\\d)";
+const oldRefs=t=>String(t||"").replace(new RegExp(`סעיפים\\s+(?=${NUMS})`,"g"),"ניסויים ").replace(new RegExp(`(?:סעיף|פעילות)\\s+(?=${NUMS})`,"g"),"ניסוי ").replace(/(רא[וה]\s+)(?=\d{1,4}[).,])/g,"$1ניסוי ");
+DATA.forEach(d=>["what","bg","ex","notes","md","ped","ctx"].forEach(k=>{if(d[k])d[k]=oldRefs(d[k]);}));
 DATA.forEach(d=>d.num=parseInt(String(d.id).split("-")[1],10)||0);
 const YEAR_ORDER=["תשע״ה","תשע״ו","תשע״ז","תשע״ח","תשע״ט","תש״פ","תשפ״א","תשפ״ב","תשפ״ג","תשפ״ד","תשפ״ה","תשפ״ו","תשפ״ז","תשפ״ח","תשפ״ט"];
 const yIdx=y=>{const i=YEAR_ORDER.indexOf(y);return i<0?999:i;};
@@ -50,7 +54,7 @@ const cur=()=>SECTIONS.find(s=>s.key===section);
 const pool=()=>cur().items;
 
 const GROUPS=[
- {key:"status",label:"מצב ביצוע",all:"כל המצבים",fixed:STATUS},
+ {key:"status",label:"בוצע בחמד״ע?",all:"הכול",fixed:STATUS},
  {key:"levels",label:"רמה",all:"כל הרמות",onlyAll:true},
  {key:"scope",label:"מלא / חלקי",all:"מלא וחלקי",only:"l2"},
  {key:"topics",label:"נושא",all:"כל הנושאים"},
@@ -117,10 +121,14 @@ const sortNow=()=>sort||(query.trim()?"match":plain()?"added":"num");
 // Newest first; experiments without a date come last
 const byDate=k=>(a,b)=>(!a[k]-!b[k])||b[k].localeCompare(a[k])||b.num-a.num;
 const sortList=(list,by)=>by==="added"||by==="content"?[...list].sort(byDate(by)):by==="match"?[...list].sort((a,b)=>searchScore(b,query)-searchScore(a,query)||a.num-b.num):[...list].sort((a,b)=>a.num-b.num);
+// ״כל מה שאינו רמה 3״ in the level filter: any experiment that has a level other than 3, also when it is listed as level 3 too
+const NOT_L3="not-l3",isNotL3=d=>d.levels.some(l=>l!=="רמה 3");
 // Multi-choice: an experiment passes when it has at least one of the chosen values
-const passes=(d,skip)=>GROUPS.every(g=>{if(g.key===skip||!isSet(g.key))return true;const v=[].concat(d[g.key]);
+const passes=(d,skip)=>GROUPS.every(g=>{if(g.key===skip||!isSet(g.key))return true;if(g.key==="levels"&&sel.levels===NOT_L3)return isNotL3(d);const v=[].concat(d[g.key]);
   return g.multi?sel[g.key].some(x=>v.includes(x)):v.includes(sel[g.key]);});
 const anyFilter=()=>GROUPS.some(g=>isSet(g.key));
+// List options take no markup: invisible direction marks keep English terms and the count in place
+const plainBidi=s=>String(s).replace(LTR,m=>{const t=ltrRun(m);return "\u2066"+t+"\u2069"+m.slice(t.length);});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtDate=s=>{const m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[3]}.${+m[2]}.${m[1]}`:"";};
 
@@ -143,12 +151,12 @@ function renderSelects(){
         return `<label class="chk${!n&&!on?" off":""}"><input type="checkbox" data-k="${g.key}" value="${esc(x)}" ${on?"checked":""} ${!n&&!on?"disabled":""}><span>${esc(x)}</span><small>${n}</small></label>`;}).join("");
       return `<details class="fld multi" style="margin-bottom:14px" ${chosen.length||openMulti[g.key]?"open":""} data-g="${g.key}"><summary>${g.label}<span class="mcount">${chosen.length?`נבחרו ${chosen.length}`:g.all}</span></summary><div class="chks">${boxes}</div>${chosen.length?`<button class="clear mclear" data-k="${g.key}">ניקוי הבחירה</button>`:""}</details>`;}
     const opts=v.map(x=>{const n=hits.filter(d=>passes(d,g.key)&&[].concat(d[g.key]).includes(x)).length;
-      return `<option value="${esc(x)}" ${sel[g.key]===x?"selected":""} ${!n&&sel[g.key]!==x?"disabled":""}>${esc(g.key==="levels"?lvl(x):x)} (${n})</option>`;}).join("");
-    return `<div class="fld" style="margin-bottom:14px"><label for="f-${g.key}">${g.label}</label><select id="f-${g.key}" data-k="${g.key}"><option value="">${g.all}</option>${opts}</select></div>`;
+      return `<option value="${esc(x)}" ${sel[g.key]===x?"selected":""} ${!n&&sel[g.key]!==x?"disabled":""}>${esc(plainBidi(g.key==="levels"?lvl(x):x))}‏ (${n})</option>`;}).join("");
+    return `<div class="fld" style="margin-bottom:14px"><label for="f-${g.key}">${g.label}</label><select id="f-${g.key}" data-k="${g.key}"><option value="">${g.all}</option>${g.key==="levels"?`<option value="${NOT_L3}" ${sel.levels===NOT_L3?"selected":""}>כל מה שאינו רמה 3‏ (${hits.filter(d=>passes(d,"levels")&&isNotL3(d)).length})</option>`:""}${opts}</select></div>`;
   }).join("");
   const chks=box.querySelector(".chks");if(chks)chks.scrollTop=top;
   if(keep)[...box.querySelectorAll("[data-k]")].find(e=>e.dataset.k===keep.k&&(keep.v===null||e.value===keep.v))?.focus({preventScroll:true});
-  document.getElementById("clear").hidden=!(anyFilter()||query.trim());
+  document.querySelectorAll(".clearall").forEach(b=>b.hidden=!(anyFilter()||query.trim()));
   const nf=GROUPS.filter(g=>isSet(g.key)).length;document.getElementById("fcount").textContent=nf?`(${nf})`:"";
 }
 
@@ -199,19 +207,24 @@ const ICONS=[
 ];
 const FLASK=SV('<path d="M15 5h10M17 5v10L8 31a3 3 0 0 0 2.6 4.5h18.8A3 3 0 0 0 32 31l-9-16V5"/><path d="M11 26h18l3 5.5a3 3 0 0 1-2.6 4H10.6a3 3 0 0 1-2.6-4z" fill="currentColor" opacity=".35" stroke="none"/>');
 const iconFor=d=>{for(const m of d.methods)for(const [re,svg] of ICONS)if(re.test(m))return svg;return FLASK;};
-// Materials on the card: one chip per source type, work materials first. Beyond MAX_MATS the rest are counted.
+// Materials as chips, one per source type, work materials first. On the card and at the top of the experiment window.
+// One item opens directly. Several items, or one without a link, lead to their place in the experiment window.
 const MAX_MATS=5;
-function materials(d){
+const LOCK='<svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" role="img" aria-label="נדרשת כניסה לחשבון חמד״ע"><title>נדרשת כניסה לחשבון חמד״ע</title><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function materials(d,inWindow){
   const order=SRC_GROUPS.map(g=>g.key),m=new Map();
-  d.src.forEach(x=>{const g=srcGroup(x),label=g==="slide"?"שקף לתלמידים":x.t||"מקור",o=m.get(label)||{label,t:g==="slide"?"מצגת":x.t,n:0,at:order.indexOf(g),locked:false};
-    o.n++;o.locked=o.locked||isLockedReport(x);m.set(label,o);});
-  const all=[...m.values()].sort((a,b)=>a.at-b.at),text=o=>o.label+(o.n>1?` (${o.n})`:"")+(o.locked?" "+STAFF_ONLY:"");
+  d.src.forEach(x=>{const g=srcGroup(x),label=g==="slide"?"שקף לתלמידים":x.t||"מקור",o=m.get(label)||{label,t:g==="slide"?"מצגת":x.t,g,items:[],at:order.indexOf(g)};
+    o.items.push(x);o.at=Math.min(o.at,order.indexOf(g));o.g=order[o.at];m.set(label,o);});
+  const all=[...m.values()].sort((a,b)=>a.at-b.at),text=o=>o.label+(o.items.length>1?` (${o.items.length})`:"")+(o.items.some(isLockedReport)?" "+STAFF_ONLY:"");
+  const go=(key,cls,style,inner,title)=>`<button class="mat ${cls}" data-id="${d.id}" data-go="${key}" ${style} ${title?`title="${esc(title)}"`:""}>${inner}</button>`;
+  const link=(url,style,inner,title)=>`<a class="mat" href="${esc(url)}" target="_blank" rel="noopener" ${style} ${title?`title="${esc(title)}"`:""}>${inner}</a>`;
   // One hidden chip is shown instead of ״+1״
-  const show=all.length>MAX_MATS+1?all.slice(0,MAX_MATS):all,rest=all.slice(show.length);
-  return show.map(o=>`<span class="mat" style="--t:${srcType(o.t)[0]}">${srcType(o.t)[1]}${esc(text(o))}</span>`).join("")
-    +(rest.length?`<span class="mat rest" title="${esc(rest.map(text).join(", "))}">ועוד ${rest.length} סוגים</span>`:"")
-    +(d.folder?`<span class="mat" style="--t:var(--green)">${FOLDER_ICON}תיקיית חומרים</span>`:"")
-    +(d.rel.length?`<span class="mat rest">ניסויים קשורים</span>`:"");}
+  const show=!inWindow&&all.length>MAX_MATS+1?all.slice(0,MAX_MATS):all,rest=all.slice(show.length);
+  return show.map(o=>{const one=o.items.length===1&&o.items[0].url,style=`style="--t:${srcType(o.t)[0]}"`,inner=srcType(o.t)[1]+`<span>${esc(text(o))}</span>`+(o.items.every(x=>isSP(x.url))?LOCK:"");
+      return one?link(one,style,inner,"פתיחה: "+o.items[0].title):go(o.g,"",style,inner);}).join("")
+    +(rest.length?go(rest[0].g,"rest","",`ועוד ${rest.length} סוגים`,rest.map(text).join(", ")):"")
+    +(!inWindow&&d.folder?link(d.folder,'style="--t:var(--green)"',FOLDER_ICON+"<span>תיקיית חומרים</span>"+(isSP(d.folder)?LOCK:"")):"")
+    +(d.rel.some(r=>DATA.some(x=>x.id===r))?go("rel",inWindow?"":"rest",'style="--t:var(--green)"',inWindow?`<span>ניסויים קשורים (${d.rel.filter(r=>DATA.some(x=>x.id===r)).length})</span>`:"ניסויים קשורים"):"");}
 const card=d=>{const by=sortNow(),mats=materials(d),date=by==="added"&&d.added?`נוסף ${fmtDate(d.added)}`:by==="content"&&d.content?`עודכן ${fmtDate(d.content)}`:"";
   return `<article class="card${d.img?" hasimg":""}" style="--c:${tcol(d.topics[0])}">${d.img?`<div class="cimg"><img src="${esc(d.imgS)}" alt="" loading="lazy"></div>`:`<div class="cicon">${iconFor(d)}</div>`}<div class="cbody">
   <div class="crow"><span class="cid">${d.id}</span><span class="lv">${d.levels.map(l=>esc(lvl(l))).join(" · ")}</span>${date?`<span class="cdate">${date}</span>`:""}${badge(d)}</div>
@@ -299,16 +312,22 @@ const SRC_TYPES={
 const OTHER_TYPE=["var(--muted)",SI('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')];
 const srcType=t=>Object.hasOwn(SRC_TYPES,t)?SRC_TYPES[t]:OTHER_TYPE;
 const srcIcon=t=>{const [color,svg]=srcType(t);return `<span class="sico" style="--t:${color}">${svg}</span>`;};
+// Marks English terms only in a text that starts in Hebrew; an English title is already in one direction
+const srcText=t=>/^[^A-Za-zא-ת]*[א-ת]/.test(t||"")?rich(t):esc(t||"");
 function srcItem(x){
   const meta=[x.y||"",x.t+(isLockedReport(x)?" "+STAFF_ONLY:""),isSP(x.url)?"הענן של חמד״ע":""].filter(Boolean).map(esc).join(" · ");
-  const inner=`${srcIcon(x.t)}<span class="stxt"><strong dir="auto">${esc(x.title)}</strong><small>${meta}${x.url?"":" · אין קישור בגיליון"}</small>${x.d?`<span class="sdesc" dir="auto">${esc(x.d)}</span>`:""}</span>`;
+  const inner=`${srcIcon(x.t)}<span class="stxt"><strong dir="auto">${srcText(x.title)}</strong><small>${meta}${x.url?"":" · אין קישור בגיליון"}</small>${x.d?`<span class="sdesc" dir="auto">${srcText(x.d)}</span>`:""}</span>`;
   return x.url?`<a class="scard" href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="scard nolink">${inner}</div>`;}
-function openDetail(id){
+// Scrolls the experiment window to a group of materials and marks it for a moment
+function goTo(key,smooth){const t=document.getElementById("g-"+key);if(!t)return;t.scrollIntoView({behavior:smooth&&!matchMedia("(prefers-reduced-motion:reduce)").matches?"smooth":"auto",block:"start"});
+  t.classList.remove("hit");void t.offsetWidth;t.classList.add("hit");t.focus({preventScroll:true});}
+function openDetail(id,go){
   const d=DATA.find(x=>x.id===id);if(!d)return;
-  const refs=html=>html.replace(/סעיף\s+(\d+)/g,(m,n)=>{const t=DATA.find(x=>x.n===+n);
-    return t?`<button class="ref" data-id="${t.id}" title="מספר במסמך הוורד · פתיחת ${t.id}">${m}</button>`:`<span class="ref off" title="מספר במסמך הוורד · לא נמצא בגיליון">${m}</span>`;});
+  // ״ניסוי 71״ and ״ניסויים 100, 101 ו-102״ open the experiment
+  const refBtn=(n,label)=>{const t=DATA.find(x=>x.num===+n);return t?`<button class="ref" data-id="${t.id}" title="${t.id} · ${esc(t.name)}">${label}</button>`:label;};
+  const refs=html=>html.replace(new RegExp(`(\\(?)(ניסוי|ניסויים)\\s+(${NUMS})(\\)?)`,"g"),(all,open,word,nums,close)=>word==="ניסוי"&&/^\d+$/.test(nums)?`<span class="nb">${open}${refBtn(nums,"ניסוי "+nums)}${close||""}</span>`:`${open}${word} ${nums.replace(/\d+/g,n=>refBtn(n,n))}${close||""}`);
   const txt=b=>refs(richH(b)).replace(/\n/g,"<br>");
-  const chip=(k,v,label)=>`<button class="fchip" data-k="${k}" data-v="${esc(v)}" title="הצגת כל הניסויים: ${esc(label||v)}">${rich(label||v)}</button>`;
+  const chip=(k,v,label)=>`<button class="fchip" data-k="${k}" data-v="${esc(v)}" title="הצגת כל הניסויים: ${esc(label||v)}"><span>${rich(label||v)}</span></button>`;
   const row=(label,items,wide)=>items?`<div class="frow${wide?" wide":""}"><span class="flabel">${label}</span><div class="fvals">${items}</div></div>`:"";
   // ״תיאור מלא״ is a button under the description, not a material card
   const groups=SRC_GROUPS.filter(g=>g.key!=="full"&&g.key!=="slide").map(g=>({g,items:d.src.filter(x=>srcGroup(x)===g.key)})).filter(x=>x.items.length);
@@ -316,44 +335,47 @@ function openDetail(id){
   const fulls=d.src.filter(x=>srcGroup(x)==="full"&&x.url);
   const fullBtns=fulls.length?`<div class="fullrow">${fulls.map(x=>`<a class="act" href="${esc(x.url)}" target="_blank" rel="noopener">${srcType("תיאור מלא")[1]}${fulls.length>1?esc(x.title):"תיאור מלא"}</a>`).join("")}</div>`:"";
   const rels=d.rel.map(r=>DATA.find(x=>x.id===r)).filter(Boolean);
-  const longBg=(d.bg||"").length>250;
+  const longBg=(d.bg||"").length>120;
   const dlg=document.getElementById("dlg");
   dlg.style.setProperty("--c",tcol(d.topics[0]));
+  // What most people need comes first. Who did it, when, and all the topics are folded at the end.
+  const jumps=materials(d,true);
+  const more=[d.ex?`<div><h3>ביצוע בחמד״ע</h3><div class="ptext">${txt(d.ex)}</div></div>`:"",
+    `<div class="facts2">${row("ביצעו",d.teachers.map(v=>chip("teachers",v)).join(""))}${row("שנים",d.years.map(v=>chip("years",v)).join(""))}${row("נושאים",d.topics.map(t=>`<button class="fchip topic" data-k="topics" data-v="${esc(t)}" style="--c:${tcol(t)}" title="הצגת כל הניסויים: ${esc(t)}"><i></i>${esc(t)}</button>`).join(""),true)}</div>`].join("");
+  const moreTitle=[d.ex?"ביצוע בחמד״ע":"",d.teachers.length?"מורים":"",d.years.length?"שנים":"",d.topics.length?"נושאים":""].filter(Boolean).join(", ");
   dlg.innerHTML=`<div class="dhead">
      <div class="dmain">
-       <div class="dtop"><span class="dicon">${iconFor(d)}</span><div class="dmeta"><span class="cid">${d.id}</span>${badge(d)}</div></div>
+       <div class="dtop"><span class="dicon">${iconFor(d)}</span><div class="dmeta"><span class="cid">${d.id}</span></div></div>
        <h2 id="dtitle">${rich(d.name)}</h2>
        ${d.what?`<p class="dwhat">${richH(d.what)}</p>`:""}
-       <div class="dact">${d.folder?`<a class="act primary" href="${esc(d.folder)}" target="_blank" rel="noopener">${FOLDER_ICON}${isSP(d.folder)?"תיקיית החומרים בענן של חמד״ע":"קישור לחומרים"}</a>`:`<span class="nofolder">אין תיקיית חומרים</span>`}</div>
+       <div class="dact">${d.folder?`<a class="act primary" href="${esc(d.folder)}" target="_blank" rel="noopener">${FOLDER_ICON}${isSP(d.folder)?"תיקיית החומרים בענן של חמד״ע"+LOCK:"קישור לחומרים"}</a>`:`<span class="nofolder">אין תיקיית חומרים</span>`}</div>
+       ${jumps?`<div class="mats jumps">${jumps}</div>`:""}
      </div>
      <button class="close" aria-label="סגירה">×</button></div>
    <div class="dbody">
      <div class="dtopbody${d.win?" withimg":""}">${d.win?`<figure class="dfig"><a href="${esc(d.win)}" target="_blank" rel="noopener" title="הצגת התמונה בגודל מלא"><img src="${esc(d.winS)}" alt="${esc((d.credit?d.credit+": ":"")+d.name)}"></a>${d.credit?`<figcaption>${esc(d.credit)}</figcaption>`:""}</figure>`:""}<div class="facts2">
-       ${row("פרק לימוד",d.ch.map(v=>chip("ch",v)).join(""),d.ch.length>2)}
        ${row("רמה",d.levels.map(v=>chip("levels",v,lvl(v))).join(""))}
+       ${row("בוצע בחמד״ע?",d.status==="לא ידוע"?"":chip("status",d.status))}
        ${row("שיטת מדידה",d.methods.map(v=>chip("methods",v)).join("")+(d.md&&norm(d.md)!==norm(d.methods.join(" "))?`<details class="mdet"><summary>פירוט המדידה</summary><div>${rich(d.md)}</div></details>`:""))}
-       ${row("ביצעו",d.teachers.map(v=>chip("teachers",v)).join(""))}
-       ${row("שנים",d.years.map(v=>chip("years",v)).join(""))}
-       ${row("נושאים",d.topics.map(t=>`<button class="fchip topic" data-k="topics" data-v="${esc(t)}" style="--c:${tcol(t)}" title="הצגת כל הניסויים: ${esc(t)}"><i></i>${esc(t)}</button>`).join(""),true)}
-       <p class="fhint">לחיצה על תגית מציגה את כל הניסויים שלה.</p>
+       ${row("פרק לימוד",d.ch.map(v=>chip("ch",v)).join(""),d.ch.length>2)}
      </div></div>
-     ${d.bg?`<section class="sec"><h3>רקע וכיוון לחקר</h3><div class="ptext${longBg?" clamp":""}" id="bgtext">${txt(d.bg)}</div>${longBg?`<button class="link more-text" id="bgmore" aria-expanded="false" aria-controls="bgtext">קריאת המשך</button>`:""}${fullBtns}</section>`:(fullBtns?`<section class="sec"><h3>תיאור מלא</h3>${fullBtns}</section>`:"")}
-     ${(d.ctx||"").trim()?`<section class="sec"><h3>איפה זה פוגש אותנו</h3><div class="ptext">${txt(d.ctx)}</div></section>`:""}
-     ${slides.length?`<section class="sec"><h3>שקף לתלמידים</h3><div class="scards">${slides.map(i=>srcItem(i)).join("")}</div></section>`:""}
      ${d.notes?`<section class="sec callout"><h3>הערות לביצוע</h3><div class="ptext">${txt(d.notes)}</div></section>`:""}
-     ${d.ex?`<section class="sec"><h3>ביצוע בחמד״ע</h3><div class="ptext">${txt(d.ex)}</div></section>`:""}
+     ${d.bg?`<section class="sec" id="g-full" tabindex="-1"><h3>רקע וכיוון לחקר</h3><div class="ptext${longBg?" clamp":""}" id="bgtext">${txt(d.bg)}</div>${longBg?`<button class="link more-text" id="bgmore" aria-expanded="false" aria-controls="bgtext">קריאת המשך</button>`:""}${fullBtns}</section>`:(fullBtns?`<section class="sec" id="g-full" tabindex="-1"><h3>תיאור מלא</h3>${fullBtns}</section>`:"")}
+     ${(d.ctx||"").trim()?`<section class="sec"><h3>איפה זה פוגש אותנו</h3><div class="ptext">${txt(d.ctx)}</div></section>`:""}
      ${d.ped?`<section class="sec"><h3>הערות פדגוגיות</h3><div class="ptext">${txt(d.ped)}</div></section>`:""}
-    <p class="safety">אין לבצע ניסוי ללא אישור והשגחה של מורה לכימיה</p>
-     ${[d.folder,...d.src.map(x=>x.url)].some(isSP)?`<p class="safety">חלק מהקישורים פתוחים לצוות חמד״ע בלבד</p>`:""}
-     ${groups.map(x=>`<section class="sec"><h3>${x.g.label}</h3><div class="scards">${x.items.map(i=>srcItem(i)).join("")}</div></section>`).join("")}
-     ${rels.length?`<section class="sec"><h3>ניסויים קשורים</h3><div class="rels">${rels.map(r=>`<button class="rel" data-rel="${r.id}"><span class="cid">${r.id}</span><span>${rich(r.name)}</span></button>`).join("")}</div></section>`:""}
+     <div class="notices"><p class="safety">אין לבצע ניסוי ללא אישור והשגחה של מורה לכימיה</p>
+     ${[d.folder,...d.src.map(x=>x.url)].some(isSP)?`<p class="safety">חלק מהקישורים פתוחים לצוות חמד״ע בלבד</p>`:""}</div>
+     ${slides.length?`<section class="sec" id="g-slide" tabindex="-1"><h3>שקף לתלמידים</h3><div class="scards">${slides.map(i=>srcItem(i)).join("")}</div></section>`:""}
+     ${groups.map(x=>`<section class="sec" id="g-${x.g.key}" tabindex="-1"><h3>${x.g.label}</h3><div class="scards">${x.items.map(i=>srcItem(i)).join("")}</div></section>`).join("")}
+     ${rels.length?`<section class="sec" id="g-rel" tabindex="-1"><h3>ניסויים קשורים</h3><div class="rels">${rels.map(r=>`<button class="rel" data-rel="${r.id}"><span class="cid">${r.id}</span><span>${rich(r.name)}</span></button>`).join("")}</div></section>`:""}
+     ${moreTitle?`<details class="fold" ${query.trim()&&richH(d.ex).includes("<mark>")?"open":""}><summary>${moreTitle}</summary><div class="foldin">${more}<p class="fhint">לחיצה על תגית מציגה את כל הניסויים שלה.</p></div></details>`:""}
    </div>`;
   dlg.dataset.id=d.id;
   if(location.hash!=="#"+d.id)setHash("#"+d.id,!dlg.open);
   if(!dlg.open)dlg.showModal();
   // Show ״קריאת המשך״ only when the text is really cut off at this width
   const bt=dlg.querySelector("#bgtext.clamp");if(bt&&bt.scrollHeight<=bt.clientHeight+2){bt.classList.remove("clamp");dlg.querySelector("#bgmore")?.remove();}
-  dlg.scrollTop=0;dlg.querySelector(".close").focus();
+  dlg.scrollTop=0;dlg.querySelector(".close").focus({preventScroll:true});if(go)goTo(go);
 }
 function resetFilters(){GROUPS.forEach(g=>sel[g.key]=g.multi?[]:"");}
 function setSection(k){section=visible(k)?k:"all";resetFilters();showAll=false;shown=RECENT;render();}
@@ -372,7 +394,7 @@ document.getElementById("selects").addEventListener("change",e=>{const k=e.targe
 document.addEventListener("click",e=>{
   const nb=e.target.closest("nav button");if(nb){setSection(nb.dataset.sec);setHash(secHash());return;}
   if(e.target.classList.contains("mclear")){sel[e.target.dataset.k]=[];shown=RECENT;render();return;}
-  if(e.target.id==="clear"){resetFilters();if(query.trim())sort="";query="";qEl.value="";render();return;}
+  if(e.target.classList.contains("clearall")){resetFilters();if(query.trim())sort="";query="";qEl.value="";render();return;}
   if(e.target.id==="widenbtn"){section="all";resetFilters();shown=RECENT;render();setHash("");return;}
   if(e.target.id==="all2")sort=sortNow(); // keep the same order when the list goes on
   if(e.target.id==="all"||e.target.id==="all2"){showAll=true;shown=RECENT+PAGE;render();return;}
@@ -380,6 +402,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="dense"){setDense(!dense);return;}
   if(e.target.id==="totop"){document.querySelector(".listhead").scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(e.target.id==="more"){shown+=PAGE;render();return;}
+  const go=e.target.closest(".list [data-go]");if(go){openDetail(go.dataset.id,go.dataset.go);return;}
   const o=e.target.closest(".open");if(o){openDetail(o.dataset.id);return;}
 });
 const dlg=document.getElementById("dlg");
@@ -389,7 +412,7 @@ dlg.addEventListener("click",e=>{
   const f=e.target.closest(".fchip");if(f){applyFilter(f.dataset.k,f.dataset.v);return;}
   const rf=e.target.closest("button.ref");if(rf){openDetail(rf.dataset.id);return;}
   const r=e.target.closest("button[data-rel]");if(r){openDetail(r.dataset.rel);return;}
-  const a=e.target.closest('a[href^="#g-"]');if(a){e.preventDefault();dlg.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"});}
+  const g=e.target.closest("[data-go]");if(g)goTo(g.dataset.go,true);
 });
 let keepEntry=false;
 dlg.addEventListener("close",()=>{const pushed=history.state&&history.state.dlg&&/^#CHEM-/.test(location.hash);
