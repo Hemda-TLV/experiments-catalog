@@ -78,6 +78,9 @@ function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Arra
   for(let i=1;i<=a.length;i++){const c=[i];let best=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<best)best=c[j];}
   if(best>max)return max+1;p=c;}return p[b.length];}
 const PREFIX=/^[והבלמשכ]/;
+// The folder has its own button, so a "חומר נלווה" source with the same link is not shown again
+const linkKey=u=>{try{return decodeURIComponent(u||"").split("?")[0].replace(/\/+$/,"");}catch(e){return u||"";}};
+DATA.forEach(d=>{if(d.folder)d.src=d.src.filter(x=>!(x.t==="חומר נלווה"&&x.url&&linkKey(x.url)===linkKey(d.folder)));});
 DATA.forEach(d=>{d._text=norm([d.id,d.name,d.levels.map(lvl),d.ch,d.topics,d.methods,d.teachers,d.years,d.bg,d.ex,d.notes,d.ped||"",d.kw,d.md,d.src.map(s=>s.title+" "+(s.d||""))].flat().join(" "));
   d._words=[...new Set(d._text.split(" "))];d._title=norm(d.name+" "+d.kw+" "+d.topics.join(" "));});
 // Match tiers: 4 = whole word (also with prefix letters), 3 = start of a word, 2 = inside a word (4+ letters), 1 = typo.
