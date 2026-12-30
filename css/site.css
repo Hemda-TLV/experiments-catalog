@@ -247,3 +247,9 @@ a.scard:hover{border-color:var(--green)}
 .cfoot .mat{--i:var(--green);background:var(--surface);border:1px solid var(--line)}
 .cfoot a.mat:hover,.cfoot button.mat:hover{background:var(--panel);border-color:var(--green)}
 .cfoot button.mat.rest{border-color:transparent;background:none}
+
+/* Clears the search and the filters. Shown only when one is active, so it can be prominent */
+.cleartop{font:inherit;font-weight:700;width:100%;min-height:46px;padding:10px 14px;border:0;border-radius:10px;background:var(--green);color:#fff;cursor:pointer}
+.cleartop:hover{filter:brightness(1.15)}
+.cleartop:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.cleartop[hidden]{display:none}
